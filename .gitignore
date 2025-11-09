@@ -22,3 +22,9 @@ Thumbs.db
 
 # Data
 data/
+.env
+data/
+__pycache__/
+.venv/
+.ruff_cache/
+.pytest_cache/
