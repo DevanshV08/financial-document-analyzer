@@ -34,14 +34,21 @@ class AnalysisStatus(str, Enum):
     failed = "failed"
 
 
-# --- Auth ---
+# Auth
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     expires_in: int
 
 
-# --- Documents ---
+# Documents
+class UserOut(BaseModel):
+    id: uuid.UUID
+    email: EmailStr
+    role: UserRole
+    created_at: datetime
+
+
 class DocumentOut(BaseModel):
     id: uuid.UUID
     owner_id: uuid.UUID
@@ -52,13 +59,14 @@ class DocumentOut(BaseModel):
     storage_uri: str
     status: DocumentStatus
     created_at: datetime
+    meta: Dict = Field(default_factory=dict)
 
 
 class DocumentListOut(BaseModel):
     items: List[DocumentOut] = Field(default_factory=list)
 
 
-# --- Analyses ---
+# Analyses
 class AnalysisOut(BaseModel):
     id: uuid.UUID
     document_id: uuid.UUID
@@ -69,3 +77,20 @@ class AnalysisOut(BaseModel):
     result: Optional[Dict] = None
     created_at: datetime
     finished_at: Optional[datetime] = None
+
+
+class AdminUserSummary(BaseModel):
+    id: uuid.UUID
+    email: EmailStr
+    role: UserRole
+    created_at: datetime
+    document_count: int
+    analysis_count: int
+    last_document_at: Optional[datetime] = None
+    last_analysis_at: Optional[datetime] = None
+
+
+class AdminUserActivity(BaseModel):
+    user: AdminUserSummary
+    documents: List[DocumentOut]
+    analyses: List[AnalysisOut]

@@ -24,7 +24,7 @@ class Base(DeclarativeBase):
     pass
 
 
-# --- Enums as text constraints (Postgres Enum optional, using Check for portability) ---
+# Enum values stored via check constraints for portability
 USER_ROLES = ("admin", "analyst", "viewer")
 DOC_STATUS = ("uploaded", "queued", "processing", "done", "failed")
 ANALYSIS_KIND = ("verification", "financial_summary")
