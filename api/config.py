@@ -5,7 +5,10 @@ class Settings(BaseSettings):
     APP_ENV: str = "dev"
     LOG_LEVEL: str = "INFO"
 
+    # inside Settings(BaseSettings)
     OPENAI_API_KEY: str | None = None
+    LLM_MODEL: str = "gpt-4o-mini"
+
 
     DB_URL: str
     REDIS_URL: str

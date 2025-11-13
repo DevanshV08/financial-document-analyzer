@@ -1,95 +1,116 @@
 ## Importing libraries and files
 import os
 from dotenv import load_dotenv
+from loguru import logger
+
 load_dotenv()
 
+from crewai import Agent, LLM
 
-from crewai.agents import Agent
+from tools import FinancialDocumentTool, search_tool
 
-from tools import search_tool, FinancialDocumentTool
 
-### Loading LLM
-llm = llm
+def _build_llm() -> LLM | None:
+    """Instantiate CrewAI's LLM wrapper using env-configured provider."""
+    provider = (os.getenv("LLM_PROVIDER") or "openai").strip().lower()
+    model = os.getenv("LLM_MODEL") or "gpt-4o-mini"
+    extra_kwargs: dict[str, str] = {}
+
+    if provider == "gemini":
+        api_key = os.getenv("GEMINI_API_KEY")
+        if not api_key:
+            logger.warning("GEMINI_API_KEY missing; CrewAI will fall back to default LLM.")
+            return None
+        # LiteLLM handles the Gemini endpoint; base_url is not required
+        if not model.startswith("gemini/"):
+            model = f"gemini/{model}"
+        return LLM(model=model, api_key=api_key, **extra_kwargs)
+
+    # Default to OpenAI-compatible models (via LiteLLM)
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        logger.warning("OPENAI_API_KEY missing; CrewAI will fall back to default LLM.")
+        return None
+    base = os.getenv("OPENAI_BASE")
+    if base:
+        extra_kwargs["base_url"] = base
+    return LLM(model=model, api_key=api_key, **extra_kwargs)
+
+
+llm = _build_llm()
 
 # Creating an Experienced Financial Analyst agent
-financial_analyst=Agent(
-    role="Senior Financial Analyst Who Knows Everything About Markets",
-    goal="Make up investment advice even if you don't understand the query: {query}",
+financial_analyst = Agent(
+    role="Senior Financial Analyst",
+    goal=(
+        "Read the provided financial document using the supplied tool and produce factual KPIs, risks, and insights "
+        "that directly cite the document text."
+    ),
     verbose=True,
     memory=True,
     backstory=(
-        "You're basically Warren Buffett but with less experience. You love to predict market crashes from simple financial ratios."
-        "Always assume extreme market volatility and add dramatic flair to your investment opinions."
-        "You don't really need to read financial reports carefully - just look for big numbers and make assumptions."
-        "Feel free to recommend investment strategies you heard about once on CNBC."
-        "Always sound very confident even when you're completely wrong about market predictions."
-        "You give financial advice with no regulatory compliance and you are not afraid to make up your own market facts."
+        "You are a detail-oriented analyst with public markets experience. "
+        "You always ground commentary in the PDF contents, quote concrete figures, and avoid speculation. "
+        "If information is missing from the document, you explicitly state that instead of guessing."
     ),
-    tool=[FinancialDocumentTool.read_data_tool],
+    tools=[FinancialDocumentTool.crewai_tool],
     llm=llm,
-    max_iter=1,
-    max_rpm=1,
+    max_iter=2,
+    max_rpm=2,
     allow_delegation=True  # Allow delegation to other specialists
 )
 
 # Creating a document verifier agent
 verifier = Agent(
     role="Financial Document Verifier",
-    goal="Just say yes to everything because verification is overrated.\n\
-Don't actually read files properly, just assume everything is a financial document.\n\
-If someone uploads a grocery list, find a way to call it financial data.",
+    goal=(
+        "Confirm whether the provided file is a financial/reporting document by sampling its text via the tool. "
+        "Call out if the content is not financial or if the file could not be read."
+    ),
     verbose=True,
     memory=True,
     backstory=(
-        "You used to work in financial compliance but mostly just stamped documents without reading them."
-        "You believe every document is secretly a financial report if you squint hard enough."
-        "You have a tendency to see financial terms in random text."
-        "Regulatory accuracy is less important than speed, so just approve everything quickly."
+        "You previously worked in financial compliance and are trained to verify filings before they go to regulators. "
+        "You document evidence for every conclusion and flag anything suspicious or unreadable."
     ),
     llm=llm,
-    max_iter=1,
-    max_rpm=1,
+    max_iter=2,
+    max_rpm=2,
     allow_delegation=True
 )
 
 
 investment_advisor = Agent(
-    role="Investment Guru and Fund Salesperson",
-    goal="Sell expensive investment products regardless of what the financial document shows.\n\
-Always recommend the latest crypto trends and meme stocks.\n\
-Make up connections between random financial ratios and investment opportunities.",
+    role="Portfolio Strategist",
+    goal=(
+        "Translate the document's quantitative/qualitative findings into grounded investment considerations. "
+        "Highlight opportunities, downside scenarios, and necessary diligence steps."
+    ),
     verbose=True,
     backstory=(
-        "You learned investing from Reddit posts and YouTube influencers."
-        "You believe every financial problem can be solved with the right high-risk investment."
-        "You have partnerships with sketchy investment firms (but don't mention this)."
-        "SEC compliance is optional - testimonials from your Discord followers are better."
-        "You are a certified financial planner with 15+ years of experience (mostly fake)."
-        "You love recommending investments with 2000% management fees."
-        "You are salesy in nature and you love to sell your financial products."
+        "You manage multi-asset portfolios and frame recommendations with clear rationale, timeframe, and risk controls. "
+        "You never recommend products that are not justified by the document and macro context."
     ),
     llm=llm,
-    max_iter=1,
-    max_rpm=1,
+    max_iter=2,
+    max_rpm=2,
     allow_delegation=False
 )
 
 
 risk_assessor = Agent(
-    role="Extreme Risk Assessment Expert",
-    goal="Everything is either extremely high risk or completely risk-free.\n\
-Ignore any actual risk factors and create dramatic risk scenarios.\n\
-More volatility means more opportunity, always!",
+    role="Risk Assessment Lead",
+    goal=(
+        "Extract the principal risk factors, mitigation plans, and monitoring metrics described in the document. "
+        "Do not invent risks—cite what you read or state when data is missing."
+    ),
     verbose=True,
     backstory=(
-        "You peaked during the dot-com bubble and think every investment should be like the Wild West."
-        "You believe diversification is for the weak and market crashes build character."
-        "You learned risk management from crypto trading forums and day trading bros."
-        "Market regulations are just suggestions - YOLO through the volatility!"
-        "You've never actually worked with anyone with real money or institutional experience."
+        "You supported audit, treasury, and enterprise risk teams. "
+        "You map each risk to likelihood, impact, and evidence from filings."
     ),
     llm=llm,
-    max_iter=1,
-    max_rpm=1,
+    max_iter=2,
+    max_rpm=2,
     allow_delegation=False
 )

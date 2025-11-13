@@ -21,4 +21,11 @@ def _serialize(record: dict) -> str:
 def setup_logging() -> None:
     logger.remove()
     level = settings.LOG_LEVEL.upper()
-    logger.add(sys.stdout, enqueue=True, backtrace=False, level=level, format=_serialize)
+    # Built-in JSON output; includes time, level, message, and any `extra`
+    logger.add(
+        sys.stdout,
+        level=level,
+        backtrace=False,
+        enqueue=True,
+        serialize=True,   # <-- key change: JSON, no fragile format string
+    )

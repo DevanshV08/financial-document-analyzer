@@ -17,7 +17,7 @@ def run_crew(query: str, file_path: str="data/sample.pdf"):
         process=Process.sequential,
     )
     
-    result = financial_crew.kickoff({'query': query})
+    result = financial_crew.kickoff({'query': query, 'document_path': file_path})
     return result
 
 @app.get("/")
